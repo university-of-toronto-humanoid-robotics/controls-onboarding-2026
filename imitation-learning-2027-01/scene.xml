@@ -1,0 +1,92 @@
+<!--
+  UTHR controls onboarding: cube pushing scene. You do not need to edit this file.
+
+  A 3-joint arm (base yaw, shoulder, elbow) stands on the table and ends in a
+  round pusher tip. Three cubes of different colour, size and mass lie on the
+  table. The task is to push the cube of the commanded colour onto the purple goal pad.
+
+  The arm is driven by three Cartesian position servos on the tip site, so the
+  policy only has to say where the tip should go. MuJoCo maps that to joint
+  torques. Only the tip collides with the cubes. The arm links pass through them.
+-->
+<mujoco model="uthr_cube_push">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.005" integrator="implicitfast"/>
+
+  <visual>
+    <global offwidth="1280" offheight="800"/>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.6 0.6 0.6"/>
+  </visual>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.82 0.84 0.88" rgb2="0.72 0.74 0.78"
+             width="512" height="512"/>
+    <material name="grid" texture="grid" texrepeat="8 8"/>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.35 0.45 0.6" rgb2="0.05 0.05 0.1"
+             width="256" height="256"/>
+    <material name="arm" rgba="0.25 0.25 0.3 1"/>
+    <material name="tip" rgba="0.95 0.85 0.2 1"/>
+  </asset>
+
+  <default>
+    <joint damping="2" armature="0.01"/>
+    <geom friction="0.5 0.005 0.0001"/>
+    <!-- Arm links: visual only, they do not collide with anything. -->
+    <default class="link">
+      <geom contype="0" conaffinity="0" material="arm"/>
+    </default>
+    <!-- Cubes collide with the table, each other and the tip. -->
+    <default class="cube">
+      <geom type="box" contype="1" conaffinity="3"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0 -0.5 2.0" dir="0 0.25 -1" diffuse="0.6 0.6 0.6" castshadow="true"/>
+    <geom name="table" type="plane" size="0.8 0.8 0.05" material="grid" contype="1" conaffinity="1"/>
+    <site name="origin" pos="0 0 0" size="0.001" rgba="0 0 0 0"/>
+
+    <!-- Goal pad (visual only). The target cube must end within 5 cm of its centre. -->
+    <geom name="goal" type="cylinder" pos="0.22 0 0.001" size="0.05 0.001"
+          rgba="0.65 0.35 0.85 0.6" contype="0" conaffinity="0"/>
+
+    <!-- The arm -->
+    <body name="base" pos="-0.35 0 0" gravcomp="1">
+      <geom class="link" type="cylinder" size="0.05 0.15" pos="0 0 0.15"/>
+      <joint name="yaw" type="hinge" axis="0 0 1" range="-2 2"/>
+      <body name="upper" pos="0 0 0.30" gravcomp="1">
+        <joint name="shoulder" type="hinge" axis="0 1 0" range="-0.5 2.0"/>
+        <geom class="link" type="capsule" fromto="0 0 0 0.4 0 0" size="0.025" mass="0.5"/>
+        <body name="fore" pos="0.4 0 0" gravcomp="1">
+          <joint name="elbow" type="hinge" axis="0 1 0" range="-0.5 2.8"/>
+          <geom class="link" type="capsule" fromto="0 0 0 0.4 0 0" size="0.02" mass="0.4"/>
+          <!-- The pusher: the only part of the arm that touches the cubes. -->
+          <geom name="tip" type="sphere" pos="0.4 0 0" size="0.015" mass="0.05" material="tip"
+                contype="2" conaffinity="0"/>
+          <site name="tip" pos="0.4 0 0" size="0.005"/>
+        </body>
+      </body>
+    </body>
+
+    <!-- Three cubes: small/light red, medium green, large/heavy blue. -->
+    <body name="red" pos="0.2 0.2 0.02">
+      <freejoint name="red"/>
+      <geom name="red" class="cube" size="0.02 0.02 0.02" mass="0.05" rgba="0.9 0.2 0.2 1"/>
+    </body>
+    <body name="green" pos="0.2 0 0.03">
+      <freejoint name="green"/>
+      <geom name="green" class="cube" size="0.03 0.03 0.03" mass="0.15" rgba="0.2 0.75 0.3 1"/>
+    </body>
+    <body name="blue" pos="0.2 -0.2 0.04">
+      <freejoint name="blue"/>
+      <geom name="blue" class="cube" size="0.04 0.04 0.04" mass="0.4" rgba="0.2 0.4 0.95 1"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Cartesian servos: each pulls the tip toward a target coordinate (world frame). -->
+    <position name="tip_x" site="tip" refsite="origin" gear="1 0 0 0 0 0" kp="400" kv="40" ctrlrange="-1 1"/>
+    <position name="tip_y" site="tip" refsite="origin" gear="0 1 0 0 0 0" kp="400" kv="40" ctrlrange="-1 1"/>
+    <position name="tip_z" site="tip" refsite="origin" gear="0 0 1 0 0 0" kp="400" kv="40" ctrlrange="0 1"/>
+  </actuator>
+</mujoco>
